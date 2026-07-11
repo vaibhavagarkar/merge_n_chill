@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/constants/game_constants.dart';
+import '../../data/models/customer_order.dart';
 import '../../data/models/grid_slot.dart';
 import '../../data/models/merge_item.dart';
 import '../../data/repositories/game_repository.dart';
@@ -15,6 +18,7 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
     on<LoadGameEvent>(_onLoadGame);
     on<SaveGameEvent>(_onSaveGame);
     on<SpawnItemEvent>(_onSpawnItem);
+    on<ServeOrderEvent>(_onServeOrder);
     on<MoveItemEvent>(_onMoveItem);
     on<MergeItemsEvent>(_onMergeItems);
   }
@@ -29,7 +33,22 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
 
     try {
       final savedGame = await _repository.loadGame();
-      emit(GameLoaded(grid: savedGame.grid, coins: savedGame.coins));
+      final activeOrderIndex = _normalizedOrderIndex(
+        savedGame.activeOrderIndex,
+      );
+      emit(
+        GameLoaded(
+          grid: savedGame.grid,
+          coins: savedGame.coins,
+          activeOrder: GameConstants.customerOrders[activeOrderIndex],
+          activeOrderIndex: activeOrderIndex,
+          completedOrders: savedGame.completedOrders,
+          canServeOrder: _canServeOrder(
+            savedGame.grid,
+            GameConstants.customerOrders[activeOrderIndex],
+          ),
+        ),
+      );
     } catch (_) {
       emit(const GameLoadFailure('Could not load your chai stall.'));
     }
@@ -47,6 +66,8 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
     await _repository.saveGame(
       grid: currentState.grid,
       coins: currentState.coins,
+      activeOrderIndex: currentState.activeOrderIndex,
+      completedOrders: currentState.completedOrders,
     );
   }
 
@@ -59,17 +80,29 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
       return;
     }
 
-    final firstEmptyIndex = currentState.grid.indexWhere(
-      (slot) => slot.item == null,
-    );
+    final emptySlotIndexes = currentState.grid
+        .where((slot) => slot.item == null)
+        .map((slot) => slot.index)
+        .toList();
 
-    if (firstEmptyIndex == -1) {
-      emit(GameBoardFull(grid: currentState.grid, coins: currentState.coins));
+    if (emptySlotIndexes.isEmpty) {
+      emit(
+        GameBoardFull(
+          grid: currentState.grid,
+          coins: currentState.coins,
+          activeOrder: currentState.activeOrder,
+          activeOrderIndex: currentState.activeOrderIndex,
+          completedOrders: currentState.completedOrders,
+          canServeOrder: currentState.canServeOrder,
+        ),
+      );
       return;
     }
 
+    final spawnIndex =
+        emptySlotIndexes[Random().nextInt(emptySlotIndexes.length)];
     final updatedGrid = List<GridSlot>.from(currentState.grid);
-    updatedGrid[firstEmptyIndex] = updatedGrid[firstEmptyIndex].copyWith(
+    updatedGrid[spawnIndex] = updatedGrid[spawnIndex].copyWith(
       item: MergeItem(
         id: createItemId(),
         itemType: GameConstants.itemTypeForLevel(GameConstants.milkLevel),
@@ -81,7 +114,51 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
       emit,
       grid: updatedGrid,
       coins: currentState.coins,
-      changedSlotIndex: firstEmptyIndex,
+      activeOrderIndex: currentState.activeOrderIndex,
+      completedOrders: currentState.completedOrders,
+      changedSlotIndex: spawnIndex,
+    );
+  }
+
+  Future<void> _onServeOrder(
+    ServeOrderEvent event,
+    Emitter<MergeGameState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is! GameLoaded ||
+        !currentState.canServeOrder ||
+        !_canServeOrder(currentState.grid, currentState.activeOrder)) {
+      return;
+    }
+
+    final updatedGrid = List<GridSlot>.from(currentState.grid);
+
+    for (final requirement in currentState.activeOrder.requirements) {
+      var remaining = requirement.quantity;
+
+      for (
+        var index = 0;
+        index < updatedGrid.length && remaining > 0;
+        index++
+      ) {
+        if (updatedGrid[index].item?.level == requirement.level) {
+          updatedGrid[index] = updatedGrid[index].copyWith(clearItem: true);
+          remaining--;
+        }
+      }
+    }
+
+    final nextOrderIndex = _normalizedOrderIndex(
+      currentState.activeOrderIndex + 1,
+    );
+
+    await _persistAndEmit(
+      emit,
+      grid: updatedGrid,
+      coins: currentState.coins + currentState.activeOrder.rewardCoins,
+      activeOrderIndex: nextOrderIndex,
+      completedOrders: currentState.completedOrders + 1,
+      message: 'Order served! +${currentState.activeOrder.rewardCoins} coins',
     );
   }
 
@@ -116,6 +193,8 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
       emit,
       grid: updatedGrid,
       coins: currentState.coins,
+      activeOrderIndex: currentState.activeOrderIndex,
+      completedOrders: currentState.completedOrders,
       changedSlotIndex: event.toIndex,
     );
   }
@@ -162,7 +241,12 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
       emit,
       grid: updatedGrid,
       coins: currentState.coins,
+      activeOrderIndex: currentState.activeOrderIndex,
+      completedOrders: currentState.completedOrders,
       changedSlotIndex: event.toIndex,
+      message: nextLevel == GameConstants.mergeChain.length
+          ? 'Global Chai Empire unlocked!'
+          : null,
     );
   }
 
@@ -170,15 +254,53 @@ class MergeGameBloc extends Bloc<MergeGameEvent, MergeGameState> {
     Emitter<MergeGameState> emit, {
     required List<GridSlot> grid,
     required int coins,
+    required int activeOrderIndex,
+    required int completedOrders,
     int? changedSlotIndex,
+    String? message,
   }) async {
-    await _repository.saveGame(grid: grid, coins: coins);
+    final normalizedOrderIndex = _normalizedOrderIndex(activeOrderIndex);
+    final activeOrder = GameConstants.customerOrders[normalizedOrderIndex];
+
+    await _repository.saveGame(
+      grid: grid,
+      coins: coins,
+      activeOrderIndex: normalizedOrderIndex,
+      completedOrders: completedOrders,
+    );
     emit(
-      GameLoaded(grid: grid, coins: coins, changedSlotIndex: changedSlotIndex),
+      GameLoaded(
+        grid: grid,
+        coins: coins,
+        activeOrder: activeOrder,
+        activeOrderIndex: normalizedOrderIndex,
+        completedOrders: completedOrders,
+        canServeOrder: _canServeOrder(grid, activeOrder),
+        changedSlotIndex: changedSlotIndex,
+        message: message,
+      ),
     );
   }
 
   bool _isValidIndex(int index) {
     return index >= 0 && index < GameConstants.slotCount;
+  }
+
+  int _normalizedOrderIndex(int index) {
+    return index % GameConstants.customerOrders.length;
+  }
+
+  bool _canServeOrder(List<GridSlot> grid, CustomerOrder activeOrder) {
+    for (final requirement in activeOrder.requirements) {
+      final matchingItemCount = grid
+          .where((slot) => slot.item?.level == requirement.level)
+          .length;
+
+      if (matchingItemCount < requirement.quantity) {
+        return false;
+      }
+    }
+
+    return true;
   }
 }

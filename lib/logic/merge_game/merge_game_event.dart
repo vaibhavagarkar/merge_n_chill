@@ -19,6 +19,10 @@ class SpawnItemEvent extends MergeGameEvent {
   const SpawnItemEvent();
 }
 
+class ServeOrderEvent extends MergeGameEvent {
+  const ServeOrderEvent();
+}
+
 class MoveItemEvent extends MergeGameEvent {
   const MoveItemEvent({required this.fromIndex, required this.toIndex});
 

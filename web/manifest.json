@@ -1,11 +1,11 @@
 {
-    "name": "merge_n_chill",
-    "short_name": "merge_n_chill",
+    "name": "Merge & Chill",
+    "short_name": "Merge & Chill",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFDFA2",
+    "theme_color": "#C65A2E",
+    "description": "A cozy Indian chai-stall merge game.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

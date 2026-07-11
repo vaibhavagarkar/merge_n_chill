@@ -37,7 +37,7 @@ class SlotWidget extends StatelessWidget {
             color: isHovering
                 ? const Color(0xFFFFE3A8)
                 : const Color(0xFFFFF9E9),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
               color: isHovering
                   ? const Color(0xFFD46B32)
@@ -53,7 +53,7 @@ class SlotWidget extends StatelessWidget {
             ],
           ),
           child: Padding(
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(2),
             child: slot.item == null
                 ? const SizedBox.expand()
                 : Draggable<int>(
@@ -61,8 +61,8 @@ class SlotWidget extends StatelessWidget {
                     feedback: Material(
                       color: Colors.transparent,
                       child: SizedBox(
-                        width: 58,
-                        height: 58,
+                        width: 74,
+                        height: 74,
                         child: ItemWidget(
                           item: slot.item!,
                           animate: false,

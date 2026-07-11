@@ -12,10 +12,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Merge & Chill'), findsOneWidget);
-    expect(find.text('Get Milk'), findsOneWidget);
+    expect(find.text('Restock Stall'), findsOneWidget);
     expect(find.text('🥛'), findsNothing);
 
-    await tester.tap(find.text('Get Milk'));
+    await tester.tap(find.text('Restock Stall'));
     await tester.pumpAndSettle();
 
     expect(find.text('🥛'), findsOneWidget);

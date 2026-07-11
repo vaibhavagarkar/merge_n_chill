@@ -19,7 +19,7 @@ class ItemWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final baseColor = GameConstants.colorForLevel(item.level);
-    final progressScale = 0.82 + (item.level * 0.035);
+    final progressScale = (0.96 + (item.level * 0.018)).clamp(0.98, 1.12);
 
     return TweenAnimationBuilder<double>(
       key: ValueKey<String>(item.id),
@@ -65,7 +65,7 @@ class ItemWidget extends StatelessWidget {
               children: <Widget>[
                 Text(
                   GameConstants.emojiForLevel(item.level),
-                  style: const TextStyle(fontSize: 26),
+                  style: const TextStyle(fontSize: 31),
                 ),
                 Text(
                   'L${item.level}',
