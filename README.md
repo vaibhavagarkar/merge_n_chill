@@ -2,8 +2,7 @@
 
 **Merge & Chill** is a polished casual merge game built with Flutter. The game is themed around a cozy Indian chai stall: players restock the stall, merge matching chai items, complete customer orders, earn coins, and grow from simple milk to a global chai empire.
 
-This project was built as a portfolio-ready mobile game MVP with clean architecture, BLoC state management, local persistence, custom launch branding, and Play Store release preparation.
-
+It showcases a complete Flutter game loop with clean architecture, BLoC-driven state management, local persistence, custom branding, and Android release readiness.
 ## Screenshots
 
 | Splash | Customer Order | Active Board | Full Board | Reward Moment |
